@@ -1,0 +1,10 @@
+{
+  "name": "@harun-rehman/quote-minor",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./index.js",
+  "license": "MIT",
+  "scripts": {"test": "node --test"},
+  "repository": "github:harun-rehman/quote-minor",
+  "files": ["index.js", "index.d.ts"]
+}
