@@ -19,15 +19,24 @@ console.log(result.totals)
 
 On the first line the 10% discount leaves 2250. The 5% charge is 112.5, rounded to 113. The second line adds 300. All prices are fictional.
 
+### Why splitting a line can change the total
+
+```js
+import { quote } from './index.js'
+
+const oneUnit = { quantity: 1, unitMinor: 1, taxBps: 5000 }
+const together = quote([{ ...oneUnit, quantity: 2 }]).totals
+const separate = quote([oneUnit, oneUnit]).totals
+console.log(together.total, separate.total) // 3 4
+```
+
+In this fictional example both quotes have a gross amount of 2 minor units. On one line, the tax is 50% of 2, exactly 1, giving a total of 3. On two lines, each line's tax is 0.5 and rounds up to 1 before the lines are added. The rounded taxes sum to 2, giving a total of 4.
+
 ## Calculation contract
 
 Use one currency per call. Supply positive whole quantities and nonnegative prices in the smallest currency unit. Both optional rates default to zero and accept 0 through 10000 basis points (100 per percentage point). Each line rounds its discount half up, subtracts it, then rounds tax on the remainder half up. Totals sum those rounded lines. The lines array preserves input order.
 
 Inputs and outputs are safe JavaScript integers. Intermediate products use BigInt. Invalid values, an empty list or overflow throw. Only the documented fields are read. Choose applicable rates and check your rounding requirements separately. No jurisdiction rules, currency conversion or inclusive taxes are built in.
-
-## A first contribution
-
-Add a tested example comparing one line of quantity two with two single units where per-line rounding changes the total.
 
 ## Use in another project
 
