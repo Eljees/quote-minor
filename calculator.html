@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>Line rounding · quote-minor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#142e33;font:16px/1.5 system-ui,sans-serif}main{width:min(920px,92%);margin:6vh auto}header,dt,dd{font-variant-numeric:tabular-nums}header{display:flex;justify-content:space-between;border-bottom:1px solid #b4c4bc;padding-bottom:16px;font:600 14px monospace}h1{font-size:clamp(34px,6vw,60px);letter-spacing:-.05em;margin:28px 0 0;line-height:1.08}p{margin:12px 0 24px;color:#455d5e}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}form,aside,details{padding:clamp(18px,3vw,30px);border-radius:16px;background:white}label{display:block;font-size:14px;font-weight:600;margin-bottom:12px}input{display:block;width:100%;margin-top:4px;padding:8px 12px;font:18px monospace;border:1px solid #9bb3af;border-radius:6px}button{cursor:pointer;border:0;border-radius:8px;padding:10px 14px;font-weight:600;background:#e5efeb;color:#143e40}aside{background:#103238;color:white}strong{color:#ffca86;display:block;font-size:clamp(24px,4vw,38px);overflow-wrap:anywhere;margin:8px 0 24px}dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #426064;padding:12px 0}dd{margin:0;text-align:right;overflow-wrap:anywhere}details{margin:18px 0}summary{cursor:pointer;font-weight:bold}pre{overflow:auto}small{display:block;color:#c5dad6}footer{font-size:13px}a{color:#165d64}@media(max-width:680px){.grid{grid-template-columns:1fr}main{margin:24px auto}}
+</style><main><header><span>quote-minor / 0.1.0</span><span>OFFLINE</span></header><h1>Line rounding</h1><p>Compare one combined line with separate single-unit lines.</p><div class="grid"><form><label>Units · 1–1000<input type="number" step="any" required min="0" value="2"></label><label>Unit price · minor units<input type="number" step="any" required min="0" value="1"></label><label>Discount · basis points<input type="number" step="any" required min="0" value="0"></label><label>Tax · basis points<input type="number" step="any" required min="0" value="5000"></label><button type="reset">Reset example</button></form><aside aria-live="polite"><span id="caption"></span><strong id="result"></strong><dl></dl><small>100 basis points = 1%. Discounts and tax each round half up per line. The code below calculates the combined line.</small></aside></div>
+<details><summary>Use these values in JavaScript</summary><pre></pre></details><footer>No tracking or storage. All calculations run in this tab. · <a href="https://www.npmjs.com/package/@harunrehman91/quote-minor">npm</a> · <a href="https://github.com/harun-rehman/quote-minor/issues">Feedback</a> · <a href="https://github.com/harun-rehman/quote-minor/blob/main/LICENSE">MIT license</a></footer></main>
+<script>
+/* MIT License
+
+Copyright (c) 2026 harun-rehman
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ */
+function integer(value, min, max = Number.MAX_SAFE_INTEGER) {
+  if (!Number.isSafeInteger(value) || value < min || value > max) throw new RangeError('Integer outside supported range')
+  return BigInt(value)
+}
+
+// Round nonnegative fractions to the nearest minor unit, ties upward.
+function portion(amount, bps) {
+  return (amount * integer(bps, 0, 10000) + 5000n) / 10000n
+}
+
+function numbers(row) {
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => {
+    if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Amount exceeds safe integer range')
+    return [key, Number(value)]
+  }))
+}
+
+function quote(items) {
+  if (!Array.isArray(items) || !items.length) throw new TypeError('Expected a nonempty array')
+  const sums = {gross: 0n, discount: 0n, net: 0n, tax: 0n, total: 0n}
+  const lines = Array.from(items, ({quantity, unitMinor, discountBps = 0, taxBps = 0}) => {
+    const gross = integer(quantity, 1) * integer(unitMinor, 0)
+    const discount = portion(gross, discountBps)
+    const net = gross - discount
+    const tax = portion(net, taxBps)
+    const row = {gross, discount, net, tax, total: net + tax}
+    for (const key of Object.keys(sums)) sums[key] += row[key]
+    return numbers(row)
+  })
+  return {lines, totals: numbers(sums)}
+}
+
+function calculate(values){
+if(values.some(x=>!Number.isFinite(x)||x<0))throw Error('Enter a nonnegative number in each field.')
+
+const [quantity, unitMinor, discountBps, taxBps]=values
+if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1000)throw Error('Use a whole quantity from 1 to 1000.')
+const item={quantity,unitMinor,discountBps,taxBps}
+const one=quote([item]).totals
+const many=quote(Array.from({length:quantity},()=>({...item,quantity:1}))).totals
+return ['Split minus combined',String(many.total-one.total)+(Math.abs(many.total-one.total)===1?' minor unit':' minor units'),[
+ ['Combined total',one.total],['Split total',many.total],['Tax · combined / split',one.tax+' / '+many.tax],['Discount · combined / split',one.discount+' / '+many.discount]],'quote',[[item]]]
+
+}
+const el=s=>document.querySelector(s)
+function update(){
+ el('dl').replaceChildren()
+ el('pre').textContent=''
+ try{
+ const [caption,result,rows,fn,args]=calculate(Array.from(document.querySelectorAll('input'),x=>x.valueAsNumber))
+ el('#caption').textContent=caption
+ el('#result').textContent=result
+ for(const [name,value] of rows){
+ const div=document.createElement('div')
+ for(const [tag,text] of [['dt',name],['dd',value]]){
+ const part=document.createElement(tag)
+ part.textContent=text
+ div.append(part)
+ }
+ el('dl').append(div)
+ }
+ el('pre').textContent="import { "+fn+" } from '@harunrehman91/quote-minor'\n\nconst result = "+fn+"("+args.map(a=>JSON.stringify(a,null,2)).join(', ')+")\nconsole.log(result)"
+ }catch(e){el('#caption').textContent='Check your inputs';el('#result').textContent=e.message}
+}
+el('form').oninput=update
+el('form').onreset=()=>requestAnimationFrame(update)
+el('form').onsubmit=e=>e.preventDefault()
+update()
+</script></html>
